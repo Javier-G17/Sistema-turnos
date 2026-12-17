@@ -1,4 +1,4 @@
-namespace TurnosApp;
+namespace TurnosApp.Domain.Entities;
 
 /// <summary>
 /// Entidad que representa el registro de una cita médica con atributos encapsulados.

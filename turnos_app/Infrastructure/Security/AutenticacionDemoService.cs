@@ -1,34 +1,13 @@
-namespace TurnosApp;
+using TurnosApp.Domain.Entities;
+using TurnosApp.Domain.Enums;
+using TurnosApp.Domain.Interfaces;
 
-public enum RolUsuario
-{
-    Administrador,
-    PersonalMedico
-}
+namespace TurnosApp.Infrastructure.Security;
 
 /// <summary>
-/// Representa un usuario autenticado dentro del sistema clínico.
+/// Proveedor de autenticación con credenciales locales de demostración por perfil.
 /// </summary>
-public sealed class UsuarioSistema
-{
-    public UsuarioSistema(string nombreUsuario, string nombreCompleto, RolUsuario rol)
-    {
-        NombreUsuario = nombreUsuario;
-        NombreCompleto = nombreCompleto;
-        Rol = rol;
-    }
-
-    public string NombreUsuario { get; }
-    public string NombreCompleto { get; }
-    public RolUsuario Rol { get; }
-
-    public string NombreRol => Rol == RolUsuario.Administrador ? "Administrador" : "Personal Médico";
-}
-
-/// <summary>
-/// Administra la validación de credenciales para los roles del sistema.
-/// </summary>
-public static class GestorAutenticacion
+public sealed class AutenticacionDemoService : IAutenticacionService
 {
     private readonly record struct CuentaDemo(
         string Usuario,
@@ -42,7 +21,7 @@ public static class GestorAutenticacion
         new("medico", "medico123", "Personal Médico de Turno", RolUsuario.PersonalMedico)
     ];
 
-    public static UsuarioSistema? Autenticar(string usuario, string contrasena, RolUsuario rolSeleccionado)
+    public UsuarioSistema? Autenticar(string usuario, string contrasena, RolUsuario rolSeleccionado)
     {
         if (string.IsNullOrWhiteSpace(usuario) || string.IsNullOrWhiteSpace(contrasena))
         {

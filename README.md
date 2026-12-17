@@ -6,7 +6,7 @@ Aplicación de escritorio en **C# / Windows Forms (.NET 11 Windows)** orientada 
 
 ## Estructura del repositorio
 
-El proyecto fue reorganizado separando la documentación en la raíz y el código fuente junto con los archivos de compilación dentro de la carpeta `turnos_app/`:
+El proyecto separa la documentación en la raíz y organiza el código fuente dentro de `turnos_app/` aplicando una arquitectura en capas con separación de responsabilidades:
 
 ```text
 Sistema turnos/
@@ -14,12 +14,39 @@ Sistema turnos/
 └── turnos_app/
     ├── .gitignore
     ├── turnosapp.csproj
-    ├── Program.cs
-    ├── FormLogin.cs
-    ├── FormPrincipal.cs
-    ├── GestorClinica.cs
-    ├── TurnoPaciente.cs
-    └── UsuarioSistema.cs
+    ├── Program.cs                              # Composition Root (inyección de dependencias)
+    ├── Domain/                                 # Entidades, enumeraciones, catálogos, eventos y contratos
+    │   ├── Catalogos/CatalogoClinica.cs
+    │   ├── Entities/
+    │   │   ├── TurnoPaciente.cs
+    │   │   └── UsuarioSistema.cs
+    │   ├── Enums/
+    │   │   ├── CriterioBusqueda.cs
+    │   │   └── RolUsuario.cs
+    │   ├── Events/ClinicaEvents.cs
+    │   └── Interfaces/
+    │       ├── IAutenticacionService.cs
+    │       ├── IGestorClinica.cs
+    │       └── IRepositorioTurnos.cs
+    ├── Application/                            # Casos de uso, DTOs y servicios de aplicación
+    │   ├── DTOs/ResumenTurnos.cs
+    │   └── Services/
+    │       ├── GestorClinica.cs
+    │       └── ReporteClinicaService.cs
+    ├── Infrastructure/                         # Implementaciones concretas de persistencia y seguridad
+    │   ├── Persistence/RepositorioTurnosJson.cs
+    │   └── Security/AutenticacionDemoService.cs
+    └── Presentation/                           # Interfaz gráfica modular en Windows Forms
+        ├── Controls/
+        │   ├── PanelPersonalMedicoControl.cs
+        │   ├── PanelRegistroAdminControl.cs
+        │   ├── TabEventosControl.cs
+        │   ├── TabMatrizControl.cs
+        │   └── TabTurnosControl.cs
+        ├── Forms/
+        │   ├── FormLogin.cs
+        │   └── FormPrincipal.cs
+        └── Helpers/UiStyles.cs
 ```
 
 ---
@@ -66,11 +93,23 @@ Al iniciar la aplicación se abre la ventana de inicio de sesión (`FormLogin`),
 
 ## Arquitectura y características técnicas
 
-### 1. Programación Orientada a Objetos (POO) y encapsulamiento
-- **`TurnoPaciente`** (`turnos_app/TurnoPaciente.cs`): clase entidad con atributos privados (`_cedula`, `_nombreCompleto`, `_especialidad`, `_edad`, `_valorConsulta`, `_jornada`, `_esPrioritario`, `_indiceDia`, `_indiceHorario`) expuestos mediante propiedades públicas con validación en sus descriptores `set`.
-- **`GestorClinica`** (`turnos_app/GestorClinica.cs`): clase gestora que administra los arreglos estáticos, reglas de negocio, persistencia en `turnos_clinica.json` y publicación de eventos de dominio (`TurnoRegistrado`, `TurnoEliminado`, `DisponibilidadActualizada`).
-- **`UsuarioSistema` y `GestorAutenticacion`** (`turnos_app/UsuarioSistema.cs`): modelan el usuario autenticado, su rol (`RolUsuario`) y la validación de credenciales.
-- **`FormLogin` y `FormPrincipal`** (`turnos_app/FormLogin.cs`, `turnos_app/FormPrincipal.cs`): interfaces gráficas en Windows Forms conectadas a los eventos de dominio y eventos propios de UI (`Click`, `CheckedChanged`, `SelectedIndexChanged`, `KeyDown`, `CellDoubleClick`, `Resize`, `FormClosing`).
+### 1. Arquitectura en capas, POO y separación de responsabilidades
+- **Capa de Dominio (`turnos_app/Domain/`):**
+  - `TurnoPaciente` (`Domain/Entities/TurnoPaciente.cs`): entidad con atributos privados (`_cedula`, `_nombreCompleto`, `_especialidad`, `_edad`, `_valorConsulta`, `_jornada`, `_esPrioritario`, `_indiceDia`, `_indiceHorario`) expuestos mediante propiedades públicas con validación en `set`.
+  - `UsuarioSistema` (`Domain/Entities/UsuarioSistema.cs`) y `RolUsuario` (`Domain/Enums/RolUsuario.cs`): modelado de sesión y perfil.
+  - `CriterioBusqueda` (`Domain/Enums/CriterioBusqueda.cs`): enumeración tipada para consultas (`Cedula`, `Especialidad`).
+  - `CatalogoClinica` (`Domain/Catalogos/CatalogoClinica.cs`): catálogos estáticos de días, horarios y especialidades.
+  - `ClinicaEvents` (`Domain/Events/ClinicaEvents.cs`): jerarquía `TurnoEventArgs` junto a `TurnoRegistradoEventArgs`, `TurnoEliminadoEventArgs` y `DisponibilidadActualizadaEventArgs`.
+  - Contratos (`Domain/Interfaces/`): `IGestorClinica`, `IRepositorioTurnos` e `IAutenticacionService` para invertir dependencias y facilitar pruebas o cambios de almacenamiento/autenticación.
+- **Capa de Aplicación (`turnos_app/Application/`):**
+  - `GestorClinica` (`Application/Services/GestorClinica.cs`): implementa `IGestorClinica`, administra el vector estático y la matriz de disponibilidad, valida reglas de negocio, publica eventos y delega la persistencia a `IRepositorioTurnos`.
+  - `ReporteClinicaService` (`Application/Services/ReporteClinicaService.cs`) y `ResumenTurnos` (`Application/DTOs/ResumenTurnos.cs`): calculan totales/recaudación y construyen el reporte matricial fuera de la UI.
+- **Capa de Infraestructura (`turnos_app/Infrastructure/`):**
+  - `RepositorioTurnosJson` (`Infrastructure/Persistence/RepositorioTurnosJson.cs`): implementa `IRepositorioTurnos` usando `System.Text.Json` y `turnos_clinica.json`.
+  - `AutenticacionDemoService` (`Infrastructure/Security/AutenticacionDemoService.cs`): implementa `IAutenticacionService` con credenciales locales de demostración.
+- **Capa de Presentación (`turnos_app/Presentation/`):**
+  - `FormLogin` y `FormPrincipal` (`Presentation/Forms/`): reciben sus dependencias por constructor; `FormPrincipal` orquesta controles modulares (`PanelRegistroAdminControl`, `PanelPersonalMedicoControl`, `TabTurnosControl`, `TabMatrizControl`, `TabEventosControl` en `Presentation/Controls/`) y estilos centralizados (`Presentation/Helpers/UiStyles.cs`), desuscribiendo eventos de dominio al cerrarse.
+- **Composition Root (`turnos_app/Program.cs`):** ensambla e inyecta las implementaciones concretas hacia la interfaz gráfica.
 
 ### 2. Tipos de estructuras utilizadas para la resolución del problema
 
@@ -80,15 +119,16 @@ Al iniciar la aplicación se abre la ventana de inicio de sesión (`FormLogin`),
 - **Arreglos estáticos auxiliares (`string[]`, `CuentaDemo[]`, `TurnoPersistido[]`):** arreglos fijos de solo lectura para días (`DiasSemana`), franjas horarias (`HorariosAtencion`), especialidades (`Especialidades`: `Medicina General`, `Medicina Familiar`, `Odontología`, `Pediatría`, `Psicología`, `Traumatología`) y cuentas (`Cuentas`), además de arreglos dimensionados dinámicamente en consultas filtradas y serialización JSON.
 
 #### b) Estructuras de modelado y tipos en C#
-- **Clases (`class` / `sealed class` / `static class`):** separación por responsabilidades entre entidad (`TurnoPaciente`), lógica de dominio (`GestorClinica`), sesión (`UsuarioSistema`, `GestorAutenticacion`), punto de entrada (`Program`), formularios (`FormLogin`, `FormPrincipal`) y argumentos de eventos (`TurnoRegistradoEventArgs`, `TurnoEliminadoEventArgs`, `DisponibilidadActualizadaEventArgs` derivados de `EventArgs`).
-- **Enumeración (`enum`):** `RolUsuario` (`Administrador`, `PersonalMedico`) para restringir acciones y vistas según el perfil autenticado.
-- **Registros (`record` y `readonly record struct`):** `TurnoPersistido` (`private sealed record`) para mapear objetos hacia/desde `System.Text.Json`, y `CuentaDemo` (`private readonly record struct`) para almacenar credenciales de demostración de forma inmutable.
-- **Tuplas de valor (`(string Dia, string Horario)`):** usadas en `ObtenerEtiquetaTurno` para devolver de manera compacta el par día-horario correspondiente a una celda de la matriz.
+- **Interfaces (`interface`):** contratos `IGestorClinica`, `IRepositorioTurnos` e `IAutenticacionService` para desacoplar la lógica de negocio, la persistencia y la autenticación.
+- **Clases y herencia (`class` / `abstract class` / `sealed class` / `static class`):** separación por responsabilidades entre entidad (`TurnoPaciente`), lógica de dominio (`GestorClinica`), reportes (`ReporteClinicaService`), infraestructura (`RepositorioTurnosJson`, `AutenticacionDemoService`), sesión (`UsuarioSistema`), catálogos (`CatalogoClinica`), estilos (`UiStyles`), punto de entrada (`Program`), formularios (`FormLogin`, `FormPrincipal`), controles modulares (`UserControl`) y jerarquía de eventos (`TurnoEventArgs` con `TurnoRegistradoEventArgs`, `TurnoEliminadoEventArgs` y `DisponibilidadActualizadaEventArgs`).
+- **Enumeraciones (`enum`):** `RolUsuario` (`Administrador`, `PersonalMedico`) para control de acceso por perfil y `CriterioBusqueda` (`Cedula`, `Especialidad`) para consultas tipadas.
+- **Registros (`record` y `readonly record struct`):** `TurnoPersistido` (`private sealed record`) para mapear objetos hacia/desde `System.Text.Json`, `CuentaDemo` (`private readonly record struct`) para credenciales de demostración y `ResumenTurnos` (`public readonly record struct`) para transportar métricas de agenda y recaudación.
+- **Tuplas de valor (`(string Dia, string Horario)`, `(int IndiceDia, int IndiceHorario)`, `(CriterioBusqueda Criterio, string Valor)`):** usadas en `ObtenerEtiquetaTurno` y eventos de comunicación entre los controles modulares y `FormPrincipal`.
 
 #### c) Estructuras de soporte e interfaz gráfica (Windows Forms)
-- **`AutoCompleteStringCollection`:** `_sugerenciasEspecialidad` en `FormPrincipal` para autocompletado en el cuadro de búsqueda al filtrar por especialidad.
-- **`StringBuilder` (`System.Text`):** ensamblado eficiente del texto del reporte matricial diario y total de cupos.
-- **Estructuras visuales de presentación:** tablas (`DataGridView` para el listado de turnos y la matriz visual de disponibilidad), lista de eventos (`ListBox`), pestañas (`TabControl`) y cuadrículas de diseño (`TableLayoutPanel`).
+- **`AutoCompleteStringCollection`:** `_sugerenciasEspecialidad` en `TabTurnosControl` para autocompletado en el cuadro de búsqueda al filtrar por especialidad.
+- **`StringBuilder` (`System.Text`):** ensamblado eficiente del reporte matricial dentro de `ReporteClinicaService`.
+- **Estructuras visuales y controles modulares (`UserControl`):** `PanelRegistroAdminControl`, `PanelPersonalMedicoControl`, `TabTurnosControl`, `TabMatrizControl` y `TabEventosControl`, apoyados en `DataGridView`, `ListBox`, `TabControl` y `TableLayoutPanel`.
 
 #### d) Estructuras de control, flujo y eventos
 - **Estructuras iterativas (`while`, `for` simples y `for` anidados):** ciclo principal de reingreso tras cerrar sesión (`while (true)` en `Program.cs`), búsquedas lineales, filtrados, copias y compactación sobre `_turnos`, y recorridos por filas y columnas sobre `_disponibilidad`.

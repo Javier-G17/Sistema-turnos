@@ -1,4 +1,9 @@
-namespace TurnosApp;
+using TurnosApp.Domain.Entities;
+using TurnosApp.Domain.Enums;
+using TurnosApp.Domain.Interfaces;
+using TurnosApp.Presentation.Helpers;
+
+namespace TurnosApp.Presentation.Forms;
 
 /// <summary>
 /// Formulario de inicio de sesión adaptable a cualquier resolución de pantalla,
@@ -6,6 +11,7 @@ namespace TurnosApp;
 /// </summary>
 public class FormLogin : Form
 {
+    private readonly IAutenticacionService _autenticacionService;
     private readonly Panel _panelContenedor = new() { Dock = DockStyle.Fill, AutoScroll = true };
     private readonly Panel _tarjetaLogin = new();
     private readonly ComboBox _cmbRol = new() { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -17,8 +23,10 @@ public class FormLogin : Form
 
     public UsuarioSistema? UsuarioAutenticado { get; private set; }
 
-    public FormLogin()
+    public FormLogin(IAutenticacionService autenticacionService)
     {
+        _autenticacionService = autenticacionService ?? throw new ArgumentNullException(nameof(autenticacionService));
+
         ConfigurarFormulario();
         ConstruirInterfaz();
         CargarRoles();
@@ -34,7 +42,7 @@ public class FormLogin : Form
         MinimizeBox = true;
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 9.5f);
-        BackColor = Color.FromArgb(245, 247, 250);
+        BackColor = UiStyles.ColorFondoApp;
 
         Rectangle areaTrabajo = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
         int ancho = Math.Clamp((int)(areaTrabajo.Width * 0.36), 440, 580);
@@ -49,7 +57,7 @@ public class FormLogin : Form
         {
             Dock = DockStyle.Top,
             Height = 68,
-            BackColor = Color.FromArgb(27, 58, 95),
+            BackColor = UiStyles.ColorEncabezado,
             Padding = new Padding(20, 12, 20, 10)
         };
 
@@ -65,7 +73,7 @@ public class FormLogin : Form
         Label lblSubtitulo = new()
         {
             Text = "Seleccione su perfil e ingrese sus credenciales",
-            ForeColor = Color.FromArgb(205, 222, 242),
+            ForeColor = UiStyles.ColorSubtituloEncabezado,
             Font = new Font("Segoe UI", 9f),
             AutoSize = true,
             Dock = DockStyle.Bottom
@@ -96,18 +104,18 @@ public class FormLogin : Form
             tabla.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         }
 
-        tabla.Controls.Add(CrearEtiqueta("Perfil / Rol:"), 0, 0);
+        tabla.Controls.Add(UiStyles.CrearEtiqueta("Perfil / Rol:"), 0, 0);
         _cmbRol.Dock = DockStyle.Fill;
         _cmbRol.Margin = new Padding(0, 4, 0, 8);
         tabla.Controls.Add(_cmbRol, 1, 0);
 
-        tabla.Controls.Add(CrearEtiqueta("Usuario:"), 0, 1);
+        tabla.Controls.Add(UiStyles.CrearEtiqueta("Usuario:"), 0, 1);
         _txtUsuario.Dock = DockStyle.Fill;
         _txtUsuario.Margin = new Padding(0, 4, 0, 8);
         _txtUsuario.PlaceholderText = "Ingrese su usuario";
         tabla.Controls.Add(_txtUsuario, 1, 1);
 
-        tabla.Controls.Add(CrearEtiqueta("Contraseña:"), 0, 2);
+        tabla.Controls.Add(UiStyles.CrearEtiqueta("Contraseña:"), 0, 2);
         _txtContrasena.Dock = DockStyle.Fill;
         _txtContrasena.Margin = new Padding(0, 4, 0, 6);
         _txtContrasena.PlaceholderText = "Ingrese su contraseña";
@@ -124,8 +132,9 @@ public class FormLogin : Form
             Padding = new Padding(0, 6, 0, 0)
         };
 
-        EstilizarBoton(_btnIngresar, Color.FromArgb(25, 118, 210), Color.White, 130);
-        EstilizarBoton(_btnSalir, Color.FromArgb(220, 224, 230), Color.Black, 95);
+        Padding margenBoton = new(8, 0, 0, 0);
+        UiStyles.EstilizarBoton(_btnIngresar, UiStyles.ColorPrimario, Color.White, 130, 34, margenBoton);
+        UiStyles.EstilizarBoton(_btnSalir, Color.FromArgb(220, 224, 230), Color.Black, 95, 34, margenBoton);
 
         pnlBotones.Controls.Add(_btnSalir);
         pnlBotones.Controls.Add(_btnIngresar);
@@ -186,7 +195,7 @@ public class FormLogin : Form
     private void BtnIngresar_Click(object? sender, EventArgs e)
     {
         RolUsuario rol = ObtenerRolSeleccionado();
-        UsuarioSistema? usuario = GestorAutenticacion.Autenticar(_txtUsuario.Text, _txtContrasena.Text, rol);
+        UsuarioSistema? usuario = _autenticacionService.Autenticar(_txtUsuario.Text, _txtContrasena.Text, rol);
 
         if (usuario is null)
         {
@@ -209,28 +218,5 @@ public class FormLogin : Form
     {
         DialogResult = DialogResult.Cancel;
         Close();
-    }
-
-    private static Label CrearEtiqueta(string texto)
-    {
-        return new Label
-        {
-            Text = texto,
-            AutoSize = true,
-            Anchor = AnchorStyles.Left,
-            Margin = new Padding(0, 6, 6, 6)
-        };
-    }
-
-    private static void EstilizarBoton(Button boton, Color fondo, Color texto, int ancho)
-    {
-        boton.BackColor = fondo;
-        boton.ForeColor = texto;
-        boton.FlatStyle = FlatStyle.Flat;
-        boton.FlatAppearance.BorderSize = 0;
-        boton.Width = ancho;
-        boton.Height = 34;
-        boton.Cursor = Cursors.Hand;
-        boton.Margin = new Padding(8, 0, 0, 0);
     }
 }
